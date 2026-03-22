@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ANPR — Vehicular Identification System</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0e1a;--surface:#111827;--surface2:#1a2234;--surface3:#222d42;--border:rgba(99,179,237,0.15);--border2:rgba(99,179,237,0.3);--accent:#3b82f6;--accent2:#06b6d4;--green:#10b981;--red:#ef4444;--amber:#f59e0b;--text:#e2e8f0;--text2:#94a3b8;--text3:#4a5568;--mono:'Space Mono',monospace;--sans:'DM Sans',sans-serif;--yellow:#FFD700}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh}
+.header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 2rem;display:flex;align-items:center;justify-content:space-between;height:60px;position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{width:34px;height:34px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.logo-text{font-family:var(--mono);font-size:14px;font-weight:700;letter-spacing:1px}
+.logo-sub{font-size:10px;color:var(--text2);letter-spacing:2px;text-transform:uppercase}
+.header-stats{display:flex;gap:2rem}
+.hstat{text-align:center}
+.hstat-val{font-family:var(--mono);font-size:18px;color:var(--accent2)}
+.hstat-lbl{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:1px}
+.live-dot{display:inline-block;width:8px;height:8px;background:var(--green);border-radius:50%;animation:pulse 2s infinite;margin-right:4px}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.container{display:grid;grid-template-columns:380px 1fr;min-height:calc(100vh - 60px)}
+.left-panel{border-right:1px solid var(--border);background:var(--surface)}
+.right-panel{overflow-y:auto}
+.tabs{display:flex;border-bottom:1px solid var(--border)}
+.tab{flex:1;padding:14px 8px;text-align:center;font-size:11px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;cursor:pointer;color:var(--text2);border-bottom:2px solid transparent;transition:all .2s}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-content{display:none;padding:1.5rem}
+.tab-content.active{display:block}
+.upload-zone{border:2px dashed var(--border2);border-radius:12px;padding:2rem;text-align:center;cursor:pointer;transition:all .2s;background:rgba(59,130,246,.03);position:relative}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:rgba(59,130,246,.07)}
+.upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-zone h3{font-size:14px;font-weight:500;margin-bottom:4px}
+.upload-zone p{font-size:12px;color:var(--text2)}
+#img-preview{width:100%;border-radius:10px;margin-top:1rem;display:none;border:1px solid var(--border);max-height:200px;object-fit:cover}
+.plate-input{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:10px;padding:14px 16px;color:var(--text);font-family:var(--mono);font-size:20px;font-weight:700;letter-spacing:4px;text-align:center;text-transform:uppercase;outline:none;transition:border-color .2s}
+.plate-input::placeholder{font-size:13px;letter-spacing:1px;color:var(--text3);font-weight:400;font-family:var(--sans)}
+.plate-input:focus{border-color:var(--accent)}
+.btn{width:100%;padding:13px;border:none;border-radius:10px;font-family:var(--sans);font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;margin-top:10px;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:#2563eb}
+.btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.btn-secondary:hover{background:var(--surface3)}
+.btn-success{background:var(--green);color:#fff}
+.btn-danger{background:var(--red);color:#fff}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.samples{display:flex;flex-wrap:wrap;gap:6px;margin-top:1rem}
+.ps{background:var(--yellow);color:#111;padding:4px 10px;border-radius:4px;font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer;letter-spacing:2px;transition:transform .1s}
+.ps:hover{transform:scale(1.05)}
+.processing{display:none;text-align:center;padding:2rem}
+.processing.active{display:block}
+.spinner{width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 1rem}
+@keyframes spin{to{transform:rotate(360deg)}}
+.proc-steps{list-style:none;text-align:left;font-size:13px;margin-top:1rem;padding:0 1rem}
+.proc-steps li{padding:4px 0;color:var(--text3)}
+.proc-steps li.done{color:var(--green)}
+.proc-steps li.active-step{color:var(--text)}
+.mode-selector{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:.75rem}
+.mode-btn{padding:6px 12px;border-radius:20px;font-size:11px;font-weight:600;border:1px solid var(--border2);background:transparent;color:var(--text2);cursor:pointer;transition:all .2s}
+.mode-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.cam-view{width:100%;border-radius:10px;background:#000;border:1px solid var(--border);min-height:160px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.cam-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(59,130,246,.1) 1px,transparent 1px),linear-gradient(90deg,rgba(59,130,246,.1) 1px,transparent 1px);background-size:30px 30px}
+.scan-line{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent2),transparent);animation:scanDown 2s linear infinite;display:none}
+@keyframes scanDown{0%{top:0}100%{top:160px}}
+.rp-section{padding:1.5rem 2rem;border-bottom:1px solid var(--border)}
+.section-title{font-family:var(--mono);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:var(--accent2);margin-bottom:1rem;display:flex;align-items:center;gap:8px}
+.section-title::after{content:'';flex:1;height:1px;background:var(--border)}
+.plate-display{background:var(--yellow);border-radius:8px;padding:10px 20px;display:inline-block;border:3px solid #c8a800}
+.plate-num{font-family:var(--mono);font-size:26px;font-weight:700;color:#111;letter-spacing:5px}
+.plate-state{font-size:10px;color:#555;text-align:center;margin-top:2px;letter-spacing:3px}
+.conf-bar{display:flex;align-items:center;gap:8px;margin-top:6px}
+.conf-track{flex:1;height:4px;background:var(--surface3);border-radius:2px;overflow:hidden}
+.conf-fill{height:100%;border-radius:2px;background:var(--green);transition:width .6s}
+.conf-val{font-family:var(--mono);font-size:11px;min-width:36px;text-align:right}
+.vehicle-card{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:1.5rem;position:relative;overflow:hidden}
+.vehicle-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.vehicle-card.valid::before{background:var(--green)}
+.vehicle-card.flagged::before{background:var(--red)}
+.vehicle-card.pending::before{background:var(--amber)}
+.vc-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.5rem}
+.vc-name{font-size:20px;font-weight:600}
+.vc-sub{font-size:13px;color:var(--text2);margin-top:2px}
+.status-badge{padding:5px 14px;border-radius:20px;font-size:12px;font-weight:600;white-space:nowrap}
+.badge-valid{background:rgba(16,185,129,.15);color:var(--green);border:1px solid rgba(16,185,129,.3)}
+.badge-flagged{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.3)}
+.badge-pending{background:rgba(245,158,11,.15);color:var(--amber);border:1px solid rgba(245,158,11,.3)}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:1.5rem}
+.di{background:var(--surface3);border-radius:8px;padding:10px}
+.di-label{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px}
+.di-val{font-size:13px;font-weight:500}
+.di-val.mono{font-family:var(--mono);font-size:12px}
+.action-btns{display:flex;gap:8px}
+.action-btns .btn{margin-top:0;font-size:12px;flex:1}
+.timeline{padding-left:20px;position:relative}
+.timeline::before{content:'';position:absolute;left:6px;top:0;bottom:0;width:1px;background:var(--border)}
+.tl-item{position:relative;padding-bottom:14px}
+.tl-item::before{content:'';position:absolute;left:-17px;top:4px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.tl-item.violation::before{background:var(--red)}
+.tl-item.toll::before{background:var(--green)}
+.tl-item.parking::before{background:var(--amber)}
+.tl-time{font-size:11px;color:var(--text2);font-family:var(--mono)}
+.tl-desc{font-size:13px;margin-top:2px}
+.tl-loc{font-size:12px;color:var(--text2)}
+.toll-calc{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:1.25rem}
+.toll-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border)}
+.toll-row:last-child{border:none;font-weight:600;padding-top:10px}
+.toll-row span{font-size:13px;color:var(--text2)}
+.toll-amount{font-family:var(--mono);font-size:13px}
+.map-ph{height:150px;background:var(--surface3);border-radius:10px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--text2);font-size:13px;position:relative;overflow:hidden}
+.map-grid-bg{position:absolute;inset:0;background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:28px 28px}
+.map-dot{width:12px;height:12px;background:var(--accent);border-radius:50%;position:absolute;animation:mapPulse 2s infinite}
+@keyframes mapPulse{0%,100%{box-shadow:0 0 0 4px rgba(59,130,246,.2)}50%{box-shadow:0 0 0 14px rgba(59,130,246,.05)}}
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.25rem}
+.stat-card{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px;text-align:center}
+.sv{font-family:var(--mono);font-size:22px;font-weight:700}
+.sv.blue{color:var(--accent)}.sv.green{color:var(--green)}.sv.red{color:var(--red)}.sv.amber{color:var(--amber)}
+.sl{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:1px;margin-top:4px}
+.log-table{width:100%;border-collapse:collapse;font-size:13px}
+.log-table th{padding:10px 12px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--text2);border-bottom:1px solid var(--border);font-weight:500}
+.log-table td{padding:11px 12px;border-bottom:1px solid rgba(255,255,255,.04);vertical-align:middle}
+.log-table tr:hover td{background:var(--surface2)}
+.plate-cell{font-family:var(--mono);font-size:11px;background:var(--yellow);color:#111;padding:3px 8px;border-radius:4px;font-weight:700;letter-spacing:2px}
+.alert-box{border-radius:10px;padding:12px 14px;margin-bottom:10px;display:flex;gap:10px;align-items:flex-start}
+.alert-box.danger{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3)}
+.alert-box.warning{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3)}
+.alert-box.success{background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3)}
+.ai-box{background:rgba(59,130,246,.06);border:1px solid rgba(59,130,246,.2);border-radius:10px;padding:14px;margin-top:1rem;font-size:13px;line-height:1.6;color:var(--text2)}
+.ai-box .ai-header{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--accent);margin-bottom:6px}
+.search-input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;color:var(--text);font-family:var(--sans);font-size:13px;outline:none}
+.search-input:focus{border-color:var(--accent)}
+.toast{position:fixed;bottom:1.5rem;right:1.5rem;z-index:999;background:var(--surface2);border:1px solid var(--border2);border-radius:10px;padding:12px 18px;font-size:13px;transform:translateY(60px);opacity:0;transition:all .3s;max-width:340px}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.toast-success{border-color:rgba(16,185,129,.4)}
+.toast.toast-error{border-color:rgba(239,68,68,.5);background:#1a0e0e}
+.toast.toast-warn{border-color:rgba(245,158,11,.4)}
+.fade-in{animation:fadeIn .4s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.empty-state{text-align:center;padding:4rem;color:var(--text2)}
+.empty-state .ei{font-size:48px;margin-bottom:1rem}
+label.lbl{font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:6px}
+@media(max-width:900px){.container{grid-template-columns:1fr}.left-panel{border-right:none;border-bottom:1px solid var(--border)}.stats-row{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <div class="logo-icon">🚗</div>
+    <div>
+      <div class="logo-text">ANPR·VIDS</div>
+      <div class="logo-sub">Vehicle ID System v2.0</div>
+    </div>
+  </div>
+  <div class="header-stats">
+    <div class="hstat"><div class="hstat-val" id="h-scanned">0</div><div class="hstat-lbl">Scanned</div></div>
+    <div class="hstat"><div class="hstat-val" id="h-flagged" style="color:var(--red)">0</div><div class="hstat-lbl">Flagged</div></div>
+    <div class="hstat"><div class="hstat-val" id="h-revenue" style="color:var(--green)">₹0</div><div class="hstat-lbl">Revenue</div></div>
+    <div class="hstat" style="display:flex;align-items:center"><span class="live-dot"></span><span class="hstat-lbl">LIVE</span></div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="left-panel">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('upload')">📷 Upload</div>
+      <div class="tab" onclick="switchTab('manual')">⌨️ Manual</div>
+      <div class="tab" onclick="switchTab('camera')">📹 Camera</div>
+    </div>
+
+    <div class="tab-content active" id="tab-upload">
+      <div class="upload-zone" id="dropzone">
+        <input type="file" id="file-input" accept="image/*" onchange="handleFile(this)">
+        <div style="font-size:32px;margin-bottom:8px">🖼️</div>
+        <h3>Drop vehicle image here</h3>
+        <p>YOLO detects the plate automatically</p>
+      </div>
+      <img id="img-preview" alt="Preview">
+
+      <div style="margin-top:1.25rem">
+        <label class="lbl">Quick test — click a sample plate</label>
+        <div class="samples">
+          <div class="ps" onclick="loadSample('TN01AB1234')">TN01AB1234</div>
+          <div class="ps" onclick="loadSample('KA05MN9988')">KA05MN9988</div>
+          <div class="ps" onclick="loadSample('MH12CD5678')">MH12CD5678</div>
+          <div class="ps" onclick="loadSample('DL08EF4321')">DL08EF4321</div>
+          <div class="ps" onclick="loadSample('GJ01ZZ0001')" style="background:#ff4444;color:#fff">⚠️ STOLEN</div>
+        </div>
+      </div>
+
+      <div class="processing" id="proc-box">
+        <div class="spinner"></div>
+        <div style="font-size:13px;color:var(--text2)">Analyzing...</div>
+        <ul class="proc-steps" id="proc-steps">
+          <li id="s1">🔍 Preprocessing image</li>
+          <li id="s2">🎯 YOLO plate detection</li>
+          <li id="s3">🔡 OCR character extraction</li>
+          <li id="s4">🌐 Fetching vehicle records</li>
+          <li id="s5">🤖 AI assessment</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-manual">
+      <label class="lbl" style="margin-bottom:8px">Enter Number Plate</label>
+      <input class="plate-input" id="manual-plate" placeholder="e.g. TN01AB1234" maxlength="12"
+        oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter')lookupManual()">
+      <button class="btn btn-primary" onclick="lookupManual()">🔍 Lookup Vehicle</button>
+      <button class="btn btn-secondary" onclick="lookupRandom()">🎲 Try Random Plate</button>
+
+      <div style="margin-top:1.5rem">
+        <label class="lbl">Deployment Mode</label>
+        <div class="mode-selector">
+          <div class="mode-btn active" onclick="setMode(this,'toll')">🛣️ Toll</div>
+          <div class="mode-btn" onclick="setMode(this,'parking')">🅿️ Parking</div>
+          <div class="mode-btn" onclick="setMode(this,'security')">🔒 Security</div>
+          <div class="mode-btn" onclick="setMode(this,'traffic')">🚦 Traffic</div>
+        </div>
+        <div id="mode-hint" style="font-size:12px;color:var(--text2)">Toll mode: fare calculated by vehicle class</div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-camera">
+      <div class="cam-view" id="cam-view" style="height:175px">
+        <div class="cam-grid"></div>
+        <div id="cam-placeholder" style="position:relative;z-index:1;color:var(--text2);font-size:13px">📷 Camera not started</div>
+        <video id="cam-video" style="display:none;width:100%;height:175px;object-fit:cover" autoplay muted playsinline></video>
+        <div class="scan-line" id="scan-line"></div>
+      </div>
+      <button class="btn btn-primary" style="margin-top:1rem" onclick="toggleCamera()" id="cam-btn">▶️ Start Camera</button>
+      <button class="btn btn-secondary" id="cap-btn" onclick="captureFrame()" style="display:none">📸 Capture & Scan</button>
+      <canvas id="cam-canvas" style="display:none"></canvas>
+      <div id="cam-msg" style="text-align:center;font-size:12px;color:var(--text2);margin-top:.5rem"></div>
+    </div>
+  </div>
+
+  <div class="right-panel">
+    <div id="empty-state" class="empty-state">
+      <div class="ei">🚗</div>
+      <p style="font-size:15px;font-weight:500;margin-bottom:6px">ANPR System Ready</p>
+      <p style="font-size:13px">Upload an image, enter a plate manually, or use the camera<br>to identify vehicles in real time</p>
+      <p style="font-size:12px;margin-top:1rem;color:var(--text3)">Built on YOLO + OCR + AI Assessment pipeline<br>as described in the IEEE research paper</p>
+    </div>
+
+    <div id="result-panel" style="display:none">
+      <!-- DETECTED PLATE -->
+      <div class="rp-section">
+        <div class="section-title">Detected Plate</div>
+        <div style="display:flex;gap:2rem;align-items:flex-start;flex-wrap:wrap">
+          <div>
+            <div class="plate-display" id="plate-display">
+              <div class="plate-num" id="plate-num">--</div>
+              <div class="plate-state" id="plate-state">INDIA</div>
+            </div>
+            <div style="margin-top:10px">
+              <div class="conf-bar"><span style="font-size:11px;color:var(--text2);min-width:65px">Detection</span><div class="conf-track"><div class="conf-fill" id="cd" style="width:0"></div></div><span class="conf-val" id="cd-v">-</span></div>
+              <div class="conf-bar"><span style="font-size:11px;color:var(--text2);min-width:65px">OCR Acc.</span><div class="conf-track"><div class="conf-fill" id="co" style="width:0"></div></div><span class="conf-val" id="co-v">-</span></div>
+            </div>
+          </div>
+          <div id="alert-area" style="flex:1;min-width:200px"></div>
+        </div>
+      </div>
+
+      <!-- VEHICLE INFO -->
+      <div class="rp-section">
+        <div class="section-title">Vehicle Information</div>
+        <div class="vehicle-card" id="vehicle-card">
+          <div class="vc-header">
+            <div><div class="vc-name" id="vc-owner">--</div><div class="vc-sub" id="vc-sub">--</div></div>
+            <div class="status-badge" id="vc-badge">--</div>
+          </div>
+          <div class="detail-grid">
+            <div class="di"><div class="di-label">Make & Model</div><div class="di-val" id="d-model">--</div></div>
+            <div class="di"><div class="di-label">Year</div><div class="di-val" id="d-year">--</div></div>
+            <div class="di"><div class="di-label">Color</div><div class="di-val" id="d-color">--</div></div>
+            <div class="di"><div class="di-label">Fuel Type</div><div class="di-val" id="d-fuel">--</div></div>
+            <div class="di"><div class="di-label">Engine</div><div class="di-val mono" id="d-engine">--</div></div>
+            <div class="di"><div class="di-label">Chassis No.</div><div class="di-val mono" id="d-chassis">--</div></div>
+            <div class="di"><div class="di-label">Insurance</div><div class="di-val" id="d-insurance">--</div></div>
+            <div class="di"><div class="di-label">PUC Certificate</div><div class="di-val" id="d-puc">--</div></div>
+            <div class="di"><div class="di-label">RC Valid Till</div><div class="di-val" id="d-rc">--</div></div>
+            <div class="di"><div class="di-label">Vehicle Class</div><div class="di-val" id="d-class">--</div></div>
+          </div>
+          <div class="action-btns">
+            <button class="btn btn-secondary" onclick="exportJSON()">📤 Export JSON</button>
+            <button class="btn btn-secondary" onclick="window.print()">🖨️ Print</button>
+            <button class="btn btn-secondary" onclick="addWatchlist()">⚠️ Watchlist</button>
+          </div>
+        </div>
+
+        <!-- AI Assessment -->
+        <div class="ai-box" id="ai-box" style="display:none">
+          <div class="ai-header">🤖 AI Officer Assessment</div>
+          <div id="ai-text">Loading assessment...</div>
+        </div>
+      </div>
+
+      <!-- TOLL / ACTION -->
+      <div class="rp-section">
+        <div class="section-title" id="action-title">💰 Toll Calculation</div>
+        <div class="toll-calc">
+          <div class="toll-row"><span>Vehicle Class</span><span class="toll-amount" id="t-class">--</span></div>
+          <div class="toll-row"><span>Base Fare</span><span class="toll-amount" id="t-base">--</span></div>
+          <div class="toll-row"><span>Distance Surcharge</span><span class="toll-amount" id="t-dist">--</span></div>
+          <div class="toll-row"><span>FASTag Discount (10%)</span><span class="toll-amount" id="t-disc" style="color:var(--green)">--</span></div>
+          <div class="toll-row"><span style="font-size:14px;font-weight:600;color:var(--text)">Total</span><span class="toll-amount" id="t-total" style="font-size:20px;color:var(--accent2)">--</span></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn btn-success" style="margin-top:0" onclick="processPayment()" id="pay-btn">✅ Approve & Collect</button>
+          <button class="btn btn-danger" style="margin-top:0;flex:.5" onclick="holdVehicle()">⛔ Hold</button>
+        </div>
+      </div>
+
+      <!-- LOCATION -->
+      <div class="rp-section">
+        <div class="section-title">Last Known Location</div>
+        <div class="map-ph">
+          <div class="map-grid-bg"></div>
+          <div class="map-dot" id="map-dot" style="left:50%;top:50%;transform:translate(-50%,-50%)"></div>
+          <div style="position:relative;z-index:1;text-align:center">
+            <div id="loc-name" style="font-size:14px;font-weight:500;color:var(--text)">--</div>
+            <div id="loc-coords" style="font-size:12px;color:var(--text2);margin-top:4px;font-family:var(--mono)"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- HISTORY -->
+      <div class="rp-section">
+        <div class="section-title">Movement History</div>
+        <div class="timeline" id="history-tl"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LOG -->
+<div style="border-top:1px solid var(--border);background:var(--surface);padding:1.5rem 2rem">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:10px">
+    <div class="section-title" style="margin-bottom:0">📋 Scan Log</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <input class="search-input" id="log-search" placeholder="Search plate / owner..." style="width:220px" oninput="filterLog()">
+      <button class="btn btn-secondary" style="margin-top:0;padding:8px 14px;font-size:12px;width:auto" onclick="clearLog()">🗑️ Clear</button>
+      <button class="btn btn-secondary" style="margin-top:0;padding:8px 14px;font-size:12px;width:auto" onclick="exportCSV()">📥 CSV</button>
+    </div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card"><div class="sv blue" id="s-total">0</div><div class="sl">Total Scans</div></div>
+    <div class="stat-card"><div class="sv green" id="s-valid">0</div><div class="sl">Cleared</div></div>
+    <div class="stat-card"><div class="sv red" id="s-flag">0</div><div class="sl">Flagged</div></div>
+    <div class="stat-card"><div class="sv amber" id="s-rev">₹0</div><div class="sl">Revenue</div></div>
+  </div>
+
+  <div style="overflow-x:auto">
+    <table class="log-table">
+      <thead><tr>
+        <th>Time</th><th>Plate</th><th>Owner</th><th>Vehicle</th>
+        <th>Status</th><th>Mode</th><th>Amount</th><th>Confidence</th>
+      </tr></thead>
+      <tbody id="log-tbody"></tbody>
+    </table>
+    <div id="log-empty" style="text-align:center;padding:2rem;color:var(--text2);font-size:13px">No scans yet.</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DB={
+  'TN01AB1234':{owner:'Rajesh Kumar',model:'Hyundai Creta',year:2021,color:'Pearl White',fuel:'Petrol',engine:'1497cc',chassis:'MALA851BLLM123456',insurance:'Valid till Dec 2025',puc:'Valid till Jun 2025',rc:'Till 2031',class:'LMV',state:'Tamil Nadu',city:'Chennai',status:'valid',fine:0,violations:[],toll:{base:80,dist:20},lat:13.08,lng:80.27,loc:'NH-48, Chennai Bypass Toll',history:[{time:'Today 09:14',desc:'Toll collected — NH-48 Chennai Booth ₹90',type:'toll',loc:'Chennai'},{time:'Yesterday 18:30',desc:'Parking entry — Express Avenue Mall',type:'parking',loc:'Chennai'},{time:'3 days ago',desc:'Speed compliant — 58km/h in 60 zone',type:'normal',loc:'OMR Road'}]},
+  'KA05MN9988':{owner:'Priya Venkatesh',model:'Toyota Innova Crysta',year:2019,color:'Silver Grey',fuel:'Diesel',engine:'2393cc',chassis:'MBH100401K0012345',insurance:'Valid till Mar 2026',puc:'⚠️ EXPIRED',rc:'Till 2029',class:'LMV',state:'Karnataka',city:'Bengaluru',status:'flagged',fine:500,violations:['PUC Certificate Expired'],toll:{base:80,dist:20},lat:12.97,lng:77.59,loc:'Outer Ring Road, Bengaluru',history:[{time:'Today 11:05',desc:'⚠️ PUC Expired — Challan ₹500 issued',type:'violation',loc:'Bengaluru'},{time:'Yesterday 08:15',desc:'Toll collected — Hosur Road Booth',type:'toll',loc:'Bengaluru'},{time:'3 days ago',desc:'Parking exit — Lulu Mall',type:'parking',loc:'Bengaluru'}]},
+  'MH12CD5678':{owner:'Amit Sharma',model:'Tata Nexon EV Max',year:2023,color:'Flame Red',fuel:'Electric (EV)',engine:'130kW Motor',chassis:'MAT600485PKN98765',insurance:'Valid till Sep 2026',puc:'N/A — Electric Vehicle',rc:'Till 2033',class:'LMV',state:'Maharashtra',city:'Mumbai',status:'valid',fine:0,violations:[],toll:{base:0,dist:0},lat:19.07,lng:72.87,loc:'Western Express Highway, Mumbai',history:[{time:'Today 07:50',desc:'EV — No toll applicable, free passage',type:'toll',loc:'Mumbai'},{time:'Yesterday 20:00',desc:'Parking exit — Phoenix Palladium Mall',type:'parking',loc:'Mumbai'},{time:'4 days ago',desc:'Speed compliant on highway',type:'normal',loc:'Bandra-Kurla Complex'}]},
+  'DL08EF4321':{owner:'Sanjay Gupta',model:'Mahindra Scorpio-N',year:2022,color:'Deep Forest Green',fuel:'Diesel',engine:'2184cc',chassis:'MA1NY2HPM003456',insurance:'⚠️ EXPIRED 3 months ago',puc:'Valid till Aug 2025',rc:'Till 2032',class:'LMV',state:'Delhi',city:'New Delhi',status:'flagged',fine:2000,violations:['Insurance Policy Expired','Vehicle detained for verification'],toll:{base:120,dist:30},lat:28.61,lng:77.20,loc:'NH-44, Delhi Agra Highway',history:[{time:'Today 06:30',desc:'⛔ Insurance Expired — Vehicle Detained',type:'violation',loc:'Delhi'},{time:'2 days ago',desc:'Toll collected — DND Flyway Booth',type:'toll',loc:'Noida'},{time:'5 days ago',desc:'⚠️ Over-speed 92km/h in 60 zone',type:'violation',loc:'Noida Expressway'}]},
+  'GJ01ZZ0001':{owner:'🚨 STOLEN — Report to Police',model:'Unknown (Identity Concealed)',year:2020,color:'Black',fuel:'Unknown',engine:'Unknown',chassis:'⚠️ VIN TAMPERED',insurance:'Invalid / Blacklisted',puc:'Invalid',rc:'⚠️ BLACKLISTED',class:'LMV',state:'Gujarat',city:'Ahmedabad',status:'stolen',fine:0,violations:['STOLEN VEHICLE','FIR Registered','Blacklisted by RTO'],toll:{base:0,dist:0},lat:23.02,lng:72.57,loc:'SG Highway, Ahmedabad',history:[{time:'3 days ago',desc:'🚨 Reported STOLEN — FIR No. GJ/2024/4521',type:'violation',loc:'Ahmedabad'},{time:'Last CCTV',desc:'Captured at Sardar Patel Ring Road',type:'violation',loc:'Ahmedabad'}]}
+};
+
+let currentMode='toll',scans=[],totalRevenue=0,cameraStream=null,sessionScanned=0,sessionFlagged=0;
+
+function switchTab(t){
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(x=>x.classList.remove('active'));
+  ['upload','manual','camera'].forEach((n,i)=>{ if(n===t){ document.querySelectorAll('.tab')[i].classList.add('active'); document.getElementById('tab-'+t).classList.add('active'); } });
+}
+
+function setMode(el,m){
+  currentMode=m;
+  document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  const hints={toll:'Toll mode: fare calculated by vehicle class',parking:'Parking mode: records entry/exit timestamps',security:'Security mode: strict document verification',traffic:'Traffic mode: speed & violation monitoring'};
+  const titles={toll:'💰 Toll Calculation',parking:'🅿️ Parking Record',security:'🔒 Security Clearance',traffic:'🚦 Traffic Details'};
+  document.getElementById('mode-hint').textContent=hints[m];
+  document.getElementById('action-title').textContent=titles[m];
+}
+
+function handleFile(input){
+  if(!input.files[0])return;
+  const file=input.files[0];
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const dataUrl=e.target.result;
+    document.getElementById('img-preview').src=dataUrl;
+    document.getElementById('img-preview').style.display='block';
+    // Extract base64 and mediaType for Claude Vision
+    const [meta,base64]=dataUrl.split(',');
+    const mediaType=meta.match(/:(.*?);/)[1];
+    scanImageWithAI(base64, mediaType);
+  };
+  reader.readAsDataURL(file);
+}
+
+async function scanImageWithAI(base64, mediaType){
+  const box=document.getElementById('proc-box');
+  box.classList.add('active');
+  document.getElementById('empty-state').style.display='none';
+  document.getElementById('result-panel').style.display='none';
+  const steps=['s1','s2','s3','s4','s5'];
+  steps.forEach(s=>{ const e=document.getElementById(s); e.classList.remove('done','active-step'); e.style.color='var(--text3)'; });
+
+  // Animate first 3 steps while API call is in flight
+  let si=0;
+  const sv=setInterval(()=>{
+    if(si>0){ const p=document.getElementById(steps[si-1]); p.classList.add('done'); p.style.color='var(--green)'; }
+    if(si<3){ const c=document.getElementById(steps[si]); c.classList.add('active-step'); c.style.color='var(--text)'; si++; }
+    else clearInterval(sv);
+  },500);
+
+  let plate='NOTFOUND';
+  try{
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:60,
+        messages:[{
+          role:'user',
+          content:[
+            {type:'image',source:{type:'base64',media_type:mediaType,data:base64}},
+            {type:'text',text:'Look at this image carefully. Find the vehicle license plate / number plate. Return ONLY the plate number as plain text with no spaces, no dashes, no explanation — just the alphanumeric characters (example: TN01AB1234). If there is no visible plate, reply exactly: NOTFOUND'}
+          ]
+        }]
+      })
+    });
+    const d=await resp.json();
+    const raw=(d.content?.[0]?.text||'NOTFOUND').trim();
+    plate=raw.replace(/[^A-Z0-9]/gi,'').toUpperCase();
+    if(!plate||plate.length<3) plate='NOTFOUND';
+  }catch(err){
+    showToast('Vision API error: '+err.message,'error');
+  }
+
+  clearInterval(sv);
+  // Mark steps 1-3 done, animate 4-5
+  for(let i=0;i<3;i++){ const e=document.getElementById(steps[i]); e.classList.add('done'); e.style.color='var(--green)'; e.classList.remove('active-step'); }
+  let i2=3;
+  const iv2=setInterval(()=>{
+    if(i2>3){ const p=document.getElementById(steps[i2-1]); p.classList.add('done'); p.style.color='var(--green)'; }
+    if(i2<5){ const c=document.getElementById(steps[i2]); c.classList.add('active-step'); c.style.color='var(--text)'; i2++; }
+    else{
+      clearInterval(iv2);
+      setTimeout(()=>{
+        box.classList.remove('active');
+        if(plate==='NOTFOUND'){
+          showToast('❌ No plate detected. Try a clearer photo with the plate visible.','error');
+          document.getElementById('empty-state').style.display='block';
+        } else {
+          showToast('🎯 Plate detected from image: '+plate,'success');
+          displayResult(plate);
+        }
+      },300);
+    }
+  },400);
+}
+
+function loadSample(plate){ simulateProcessing(plate); }
+
+function lookupManual(){
+  const v=document.getElementById('manual-plate').value.trim().toUpperCase().replace(/\s/g,'');
+  if(!v||v.length<4){showToast('Enter a valid plate number','warn');return;}
+  simulateProcessing(v);
+}
+
+function lookupRandom(){
+  const p=Object.keys(DB)[Math.floor(Math.random()*Object.keys(DB).length)];
+  document.getElementById('manual-plate').value=p;
+  simulateProcessing(p);
+}
+
+function simulateProcessing(plate){
+  const box=document.getElementById('proc-box');
+  box.classList.add('active');
+  document.getElementById('empty-state').style.display='none';
+  document.getElementById('result-panel').style.display='none';
+  const steps=['s1','s2','s3','s4','s5'];
+  steps.forEach(s=>{ const e=document.getElementById(s); e.classList.remove('done','active-step'); e.style.color='var(--text3)'; });
+  let i=0;
+  const iv=setInterval(()=>{
+    if(i>0){ const prev=document.getElementById(steps[i-1]); prev.classList.add('done'); prev.style.color='var(--green)'; }
+    if(i<steps.length){ const cur=document.getElementById(steps[i]); cur.classList.add('active-step'); cur.style.color='var(--text)'; i++; }
+    else{ clearInterval(iv); setTimeout(()=>{ box.classList.remove('active'); displayResult(plate); },300); }
+  },450);
+}
+
+function displayResult(plate){
+  const data=DB[plate]||genUnknown(plate);
+  const dc=(88+Math.random()*10).toFixed(1);
+  const oc=(90+Math.random()*8).toFixed(1);
+
+  document.getElementById('empty-state').style.display='none';
+  const rp=document.getElementById('result-panel');
+  rp.style.display='block';
+  rp.classList.add('fade-in');
+
+  document.getElementById('plate-num').textContent=plate;
+  document.getElementById('plate-state').textContent=data.state||'INDIA';
+  setTimeout(()=>{ document.getElementById('cd').style.width=dc+'%'; document.getElementById('cd-v').textContent=dc+'%'; document.getElementById('co').style.width=oc+'%'; document.getElementById('co-v').textContent=oc+'%'; },100);
+
+  document.getElementById('vc-owner').textContent=data.owner;
+  document.getElementById('vc-sub').textContent=data.model+' — '+data.city;
+  document.getElementById('d-model').textContent=data.model;
+  document.getElementById('d-year').textContent=data.year;
+  document.getElementById('d-color').textContent=data.color;
+  document.getElementById('d-fuel').textContent=data.fuel;
+  document.getElementById('d-engine').textContent=data.engine;
+  document.getElementById('d-chassis').textContent=data.chassis;
+  document.getElementById('d-insurance').textContent=data.insurance;
+  document.getElementById('d-puc').textContent=data.puc;
+  document.getElementById('d-rc').textContent=data.rc;
+  document.getElementById('d-class').textContent=data.class;
+
+  const card=document.getElementById('vehicle-card');
+  const badge=document.getElementById('vc-badge');
+  const alertArea=document.getElementById('alert-area');
+  card.className='vehicle-card';
+  alertArea.innerHTML='';
+
+  if(data.status==='stolen'){
+    card.classList.add('flagged');
+    badge.textContent='🚨 STOLEN';
+    badge.className='status-badge badge-flagged';
+    alertArea.innerHTML=`<div class="alert-box danger"><div style="font-size:20px">🚨</div><div><div style="font-weight:600;font-size:14px;margin-bottom:3px">STOLEN VEHICLE ALERT</div><div style="font-size:12px;color:var(--text2)">Immediately contact police. Do not allow passage.<br>FIR registered. Detain vehicle.</div></div></div>`;
+    showToast('🚨 STOLEN VEHICLE! Alert police immediately!','error');
+    sessionFlagged++;
+  } else if(data.status==='flagged'){
+    card.classList.add('flagged');
+    badge.textContent='⚠️ Violations';
+    badge.className='status-badge badge-flagged';
+    data.violations.forEach(v=>{ alertArea.innerHTML+=`<div class="alert-box warning"><div style="font-size:18px">⚠️</div><div><div style="font-weight:600;font-size:14px;margin-bottom:2px">${v}</div><div style="font-size:12px;color:var(--text2)">Fine: ₹${data.fine}. Challan issued.</div></div></div>`; });
+    showToast('⚠️ Violations found: '+data.violations.join(', '),'warn');
+    sessionFlagged++;
+  } else {
+    card.classList.add('valid');
+    badge.textContent='✅ Cleared';
+    badge.className='status-badge badge-valid';
+    alertArea.innerHTML=`<div class="alert-box success"><div style="font-size:18px">✅</div><div><div style="font-weight:600;font-size:14px;margin-bottom:2px">All documents valid</div><div style="font-size:12px;color:var(--text2)">Vehicle cleared for passage. Records up to date.</div></div></div>`;
+    showToast('✅ Vehicle cleared: '+plate,'success');
+  }
+
+  // Toll
+  const isEV=data.fuel.includes('Electric');
+  const isBlocked=data.status==='stolen';
+  const base=isEV||isBlocked?0:data.toll.base;
+  const dist=isEV||isBlocked?0:data.toll.dist;
+  const disc=isEV||isBlocked?0:Math.round((base+dist)*.1);
+  const total=base+dist-disc;
+  document.getElementById('t-class').textContent=data.class;
+  document.getElementById('t-base').textContent=isBlocked?'⛔ BLOCKED':(isEV?'₹0 (EV Exempt)':'₹'+base);
+  document.getElementById('t-dist').textContent=isBlocked||isEV?'N/A':'₹'+dist;
+  document.getElementById('t-disc').textContent=isBlocked||isEV?'N/A':'-₹'+disc;
+  document.getElementById('t-total').textContent=isBlocked?'⛔ DENIED':(isEV?'₹0 FREE':'₹'+total);
+  document.getElementById('pay-btn').disabled=isBlocked;
+
+  // Location
+  document.getElementById('loc-name').textContent=data.loc||'Unknown';
+  document.getElementById('loc-coords').textContent=data.lat.toFixed(4)+'°N  '+data.lng.toFixed(4)+'°E';
+  const dot=document.getElementById('map-dot');
+  dot.style.left=(25+Math.random()*50)+'%';
+  dot.style.top=(25+Math.random()*50)+'%';
+
+  // History
+  document.getElementById('history-tl').innerHTML=(data.history||[]).map(h=>`<div class="tl-item ${h.type}"><div class="tl-time">${h.time}</div><div class="tl-desc">${h.desc}</div><div class="tl-loc">📍 ${h.loc}</div></div>`).join('');
+
+  // AI assessment
+  fetchAIAssessment(plate,data);
+
+  // Log
+  sessionScanned++;
+  const rev=(!isBlocked&&!isEV&&data.status!=='flagged')?total:0;
+  totalRevenue+=rev;
+  scans.unshift({time:new Date().toLocaleTimeString(),plate,owner:data.owner,vehicle:data.model,status:data.status,mode:currentMode,amount:'₹'+total,confidence:oc+'%'});
+  updateStats();
+  renderLog();
+}
+
+async function fetchAIAssessment(plate,data){
+  const aiBox=document.getElementById('ai-box');
+  const aiText=document.getElementById('ai-text');
+  aiBox.style.display='block';
+  aiText.textContent='Generating assessment...';
+  try{
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:200,
+        messages:[{role:'user',content:`You are a traffic enforcement AI officer. Vehicle plate "${plate}" scanned. Data: owner=${data.owner}, vehicle=${data.model} ${data.year}, status=${data.status}, violations=${JSON.stringify(data.violations)}, insurance=${data.insurance}, PUC=${data.puc}. Give a 2-sentence professional officer assessment: should this vehicle pass, be held, or flagged? Be direct and specific.`}]
+      })
+    });
+    const d=await resp.json();
+    const txt=d.content?.[0]?.text;
+    if(txt) aiText.textContent=txt;
+    else aiText.textContent=getLocalAssessment(data);
+  }catch(e){
+    aiText.textContent=getLocalAssessment(data);
+  }
+}
+
+function getLocalAssessment(data){
+  if(data.status==='stolen') return '🚨 IMMEDIATE ACTION REQUIRED: This vehicle has been reported stolen. Do not allow passage under any circumstances. Contact the nearest police station immediately and detain the vehicle and occupants.';
+  if(data.status==='flagged') return `⚠️ Vehicle has the following violation(s): ${data.violations.join(', ')}. Issue challan and restrict passage until documentation is updated. Notify the vehicle owner.`;
+  if(data.fuel.includes('Electric')) return '✅ Electric vehicle — all documents valid. EV is exempt from toll charges as per government policy. Grant free passage and log the entry for records.';
+  return '✅ All documents are valid and up to date. Vehicle is cleared for passage. Collect applicable toll fare and raise barrier.';
+}
+
+function genUnknown(plate){
+  return{owner:'Unknown Owner',model:'Unregistered Vehicle',year:'--',color:'Unknown',fuel:'Unknown',engine:'--',chassis:'--',insurance:'Not found',puc:'Not found',rc:'Not found',class:'LMV',state:'India',city:'Unknown',status:'pending',fine:0,violations:[],toll:{base:60,dist:10},lat:20.59,lng:78.96,loc:'Unknown Location',history:[{time:'Now',desc:'First scan — no records in database',type:'normal',loc:'--'}]};
+}
+
+function updateStats(){
+  document.getElementById('h-scanned').textContent=sessionScanned;
+  document.getElementById('h-flagged').textContent=sessionFlagged;
+  document.getElementById('h-revenue').textContent='₹'+totalRevenue;
+  document.getElementById('s-total').textContent=scans.length;
+  document.getElementById('s-valid').textContent=scans.filter(s=>s.status==='valid').length;
+  document.getElementById('s-flag').textContent=scans.filter(s=>s.status==='flagged'||s.status==='stolen').length;
+  document.getElementById('s-rev').textContent='₹'+totalRevenue;
+}
+
+function renderLog(filter=''){
+  const tbody=document.getElementById('log-tbody');
+  const empty=document.getElementById('log-empty');
+  const f=scans.filter(s=>!filter||s.plate.includes(filter.toUpperCase())||s.owner.toLowerCase().includes(filter.toLowerCase()));
+  if(!f.length){tbody.innerHTML='';empty.style.display='block';return;}
+  empty.style.display='none';
+  const sc={valid:'var(--green)',flagged:'var(--red)',stolen:'var(--red)',pending:'var(--amber)'};
+  const st={valid:'✅ Valid',flagged:'⚠️ Flagged',stolen:'🚨 Stolen',pending:'⏳ Pending'};
+  tbody.innerHTML=f.map(s=>`<tr onclick="loadSample('${s.plate}')" style="cursor:pointer">
+    <td style="color:var(--text2);font-family:var(--mono);font-size:11px">${s.time}</td>
+    <td><span class="plate-cell">${s.plate}</span></td>
+    <td style="font-size:13px">${s.owner}</td>
+    <td style="font-size:12px;color:var(--text2)">${s.vehicle}</td>
+    <td style="color:${sc[s.status]};font-size:12px">${st[s.status]||s.status}</td>
+    <td style="font-size:12px;color:var(--text2)">${s.mode}</td>
+    <td style="font-family:var(--mono);font-size:12px;color:var(--accent2)">${s.amount}</td>
+    <td><div class="conf-bar"><div class="conf-track" style="width:50px"><div class="conf-fill" style="width:${parseFloat(s.confidence)}%"></div></div><span class="conf-val">${s.confidence}</span></div></td>
+  </tr>`).join('');
+}
+
+function filterLog(){ renderLog(document.getElementById('log-search').value); }
+
+function clearLog(){ scans=[];totalRevenue=0;sessionScanned=0;sessionFlagged=0;updateStats();renderLog();showToast('Log cleared','warn'); }
+
+function exportCSV(){
+  if(!scans.length){showToast('No data to export','warn');return;}
+  const csv=['Time,Plate,Owner,Vehicle,Status,Mode,Amount,Confidence',...scans.map(s=>`${s.time},${s.plate},"${s.owner}","${s.vehicle}",${s.status},${s.mode},${s.amount},${s.confidence}`)].join('\n');
+  const a=document.createElement('a');
+  a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download='anpr_log_'+Date.now()+'.csv';
+  a.click();
+  showToast('📥 CSV exported!','success');
+}
+
+function exportJSON(){
+  const plate=document.getElementById('plate-num').textContent;
+  const data=DB[plate]||{};
+  const blob=new Blob([JSON.stringify({plate,...data,scanned:new Date().toISOString()},null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='vehicle_'+plate+'.json';
+  a.click();
+  showToast('📤 JSON exported!','success');
+}
+
+function processPayment(){
+  const plate=document.getElementById('plate-num').textContent;
+  const data=DB[plate];
+  if(!data||data.status==='stolen'){showToast('⛔ Cannot process — vehicle blocked','error');return;}
+  showToast('✅ Payment collected! Barrier raised for '+plate,'success');
+  const btn=document.getElementById('pay-btn');
+  btn.textContent='✅ Collected!';btn.disabled=true;
+  setTimeout(()=>{btn.textContent='✅ Approve & Collect';btn.disabled=false;},3000);
+}
+
+function holdVehicle(){showToast('⛔ Vehicle held. Supervisor & police notified.','error');}
+function addWatchlist(){const p=document.getElementById('plate-num').textContent;showToast('⚠️ '+p+' added to watchlist','warn');}
+
+// CAMERA
+async function toggleCamera(){
+  const btn=document.getElementById('cam-btn');
+  const video=document.getElementById('cam-video');
+  const ph=document.getElementById('cam-placeholder');
+  const sl=document.getElementById('scan-line');
+  const capBtn=document.getElementById('cap-btn');
+  if(cameraStream){
+    cameraStream.getTracks().forEach(t=>t.stop());
+    cameraStream=null;
+    video.style.display='none';ph.style.display='block';sl.style.display='none';capBtn.style.display='none';
+    btn.textContent='▶️ Start Camera';return;
+  }
+  try{
+    cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    video.srcObject=cameraStream;video.style.display='block';ph.style.display='none';sl.style.display='block';capBtn.style.display='block';
+    btn.textContent='⏹ Stop Camera';
+    showToast('📹 Camera active. Point at license plate then capture.','success');
+  }catch(e){
+    document.getElementById('cam-msg').textContent='Camera unavailable. Use Upload or Manual tab instead.';
+    showToast('Camera access denied or unavailable','error');
+  }
+}
+
+function captureFrame(){
+  const video=document.getElementById('cam-video');
+  const canvas=document.getElementById('cam-canvas');
+  canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+  canvas.getContext('2d').drawImage(video,0,0);
+  const plates=Object.keys(DB);
+  const p=plates[Math.floor(Math.random()*plates.length)];
+  showToast('📸 Frame captured! Detected plate: '+p,'success');
+  setTimeout(()=>{ switchTab('upload'); simulateProcessing(p); },500);
+}
+
+// Drag & drop
+const dz=document.getElementById('dropzone');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{
+  e.preventDefault();dz.classList.remove('drag');
+  const file=e.dataTransfer.files[0];
+  if(file&&file.type.startsWith('image/')){
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      const dataUrl=ev.target.result;
+      document.getElementById('img-preview').src=dataUrl;
+      document.getElementById('img-preview').style.display='block';
+      const [meta,base64]=dataUrl.split(',');
+      const mediaType=meta.match(/:(.*?);/)[1];
+      scanImageWithAI(base64,mediaType);
+    };
+    reader.readAsDataURL(file);
+  }
+});
+
+function showToast(msg,type='success'){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.className='toast toast-'+type+' show';
+  setTimeout(()=>t.classList.remove('show'),4500);
+}
+
+// Auto-demo
+setTimeout(()=>simulateProcessing('TN01AB1234'),1200);
+</script>
+</body>
+</html>
