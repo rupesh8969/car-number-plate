@@ -4,6 +4,14 @@ A modern, intuitive web-based **Automatic Number Plate Recognition (ANPR)** syst
 
 ---
 
+## 🎯 Live Demo
+
+🚀 **Try it now:** https://car-number-plate1.vercel.app/
+
+Experience the ANPR system in action! Upload vehicle images, enter plate numbers manually, or use the camera feature to identify vehicles in real-time.
+
+---
+
 ## ✨ Features
 
 ### 🎯 Core Functionality
